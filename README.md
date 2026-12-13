@@ -1,34 +1,49 @@
-# SwiftHeadlessBrowser
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme-design/cover-dark.png">
+  <img src="docs/readme-design/cover.png" width="936" alt="SwiftHeadlessBrowser">
+</picture>
 
-[![CI](https://github.com/ShawnBaek/SwiftHeadlessBrowser/actions/workflows/ci.yml/badge.svg)](https://github.com/ShawnBaek/SwiftHeadlessBrowser/actions/workflows/ci.yml)
-[![Swift 6](https://img.shields.io/badge/Swift-6.0+-orange.svg?style=flat)](https://swift.org)
-[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-blue.svg?style=flat)](https://swift.org)
-[![License](https://img.shields.io/badge/License-MIT-lightgrey.svg?style=flat)](LICENSE)
+**Read a page after its JavaScript runs, directly from Swift.**
 
-A **headless browser** for Swift with **full JavaScript execution** on macOS and Linux.
+Open a URL with Lightpanda, then use SwiftSoup selectors to find links and text in the rendered HTML.
 
-Powered by [Lightpanda](https://lightpanda.io/) — auto-downloaded on first run. No Chrome, no system dependencies.
+<p><a href="#installation">Install</a> · <a href="#usage">Example</a> · <a href="#css-selectors">Selectors</a> · <a href="#how-it-works">How it works</a></p>
 
-## Test Results
+## Open your first page
 
+After adding the package, run this in an async context that can throw.
+
+```swift
+import Foundation
+import SwiftHeadlessBrowser
+
+let browser = try await HeadlessBrowser.create()
+let url = URL(string: "https://example.com")!
+let page: HTMLPage = try await browser.open(url).execute()
+let links: Result<[HTMLLink], ActionError> =
+    page.findElements(.cssSelector("a"))
+
+if case .success(let items) = links {
+    for item in items { print(item.text ?? "") }
+}
 ```
-ANTHROPIC: id=5023394008 title=Anthropic AI Safety Fellow
-ANTHROPIC: id=5062955008 title=Applied Safety Research Engineer, Safeguards
-SPOTIFY:   id=31b21dea   title=Apply
-SPOTIFY:   id=7426b51c   title=Apply
-```
 
-5 tests, 3 suites, **~5 seconds**.
+You should see the link text in the console. The first run downloads [Lightpanda](https://lightpanda.io/) to `~/.cache/swift-headless-browser/`. Later runs reuse it.
 
----
+**Swift 6 · macOS and Linux · MIT**
 
 ## Installation
 
-Add to your `Package.swift` — that's it. **Nothing else to install.**
+Add the package and link the product to your target.
+
+This example pins the [source revision](https://github.com/ShawnBaek/SwiftHeadlessBrowser/commit/637d3d0c5a932e6ab2a4425df29ec5d46b6dc652) used here. The repository has no release tag yet.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ShawnBaek/SwiftHeadlessBrowser.git", from: "2.0.0")
+    .package(
+        url: "https://github.com/ShawnBaek/SwiftHeadlessBrowser.git",
+        revision: "637d3d0c5a932e6ab2a4425df29ec5d46b6dc652"
+    )
 ]
 ```
 
@@ -36,14 +51,14 @@ dependencies: [
 .target(name: "YourApp", dependencies: ["SwiftHeadlessBrowser"])
 ```
 
-No `brew install`, no `apt-get`, no Chrome, no system dependencies.
-On first run, the Lightpanda browser engine (~18MB) is automatically downloaded to `~/.cache/swift-headless-browser/`. Subsequent runs use the cached binary instantly.
+You don’t need Chrome. Make sure the first run can reach the Lightpanda download.
 
 ---
 
 ## Usage
 
 ```swift
+import Foundation
 import SwiftHeadlessBrowser
 
 let browser = try await HeadlessBrowser.create()
@@ -86,6 +101,21 @@ if case .success(let elements) = links {
 3. [SwiftSoup](https://github.com/scinfu/SwiftSoup) parses the returned HTML for element extraction
 
 12 source files. Only dependency: SwiftSoup.
+
+---
+
+## Test Results
+
+Sample output from an earlier run. Live job postings and timings change.
+
+```
+ANTHROPIC: id=5023394008 title=Anthropic AI Safety Fellow
+ANTHROPIC: id=5062955008 title=Applied Safety Research Engineer, Safeguards
+SPOTIFY:   id=31b21dea   title=Apply
+SPOTIFY:   id=7426b51c   title=Apply
+```
+
+This example run took about five seconds for five tests in three suites. Results from job boards change over time.
 
 ---
 
