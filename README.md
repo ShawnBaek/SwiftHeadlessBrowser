@@ -36,14 +36,9 @@ You should see the link text in the console. The first run downloads [Lightpanda
 
 Add the package and link the product to your target.
 
-This example pins the [source revision](https://github.com/ShawnBaek/SwiftHeadlessBrowser/commit/637d3d0c5a932e6ab2a4425df29ec5d46b6dc652) used here. The repository has no release tag yet.
-
 ```swift
 dependencies: [
-    .package(
-        url: "https://github.com/ShawnBaek/SwiftHeadlessBrowser.git",
-        revision: "637d3d0c5a932e6ab2a4425df29ec5d46b6dc652"
-    )
+    .package(url: "https://github.com/ShawnBaek/SwiftHeadlessBrowser.git", from: "0.1.0")
 ]
 ```
 
