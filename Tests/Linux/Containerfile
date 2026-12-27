@@ -1,0 +1,6 @@
+# The image the Linux tests run in: Swift plus WPE WebKit. See Scripts/test-linux.sh.
+FROM swift:6.4-trixie
+RUN apt-get update -qq \
+    && apt-get install -y -qq --no-install-recommends \
+        libwpewebkit-2.0-dev libwpebackend-fdo-1.0-dev pkg-config \
+    && rm -rf /var/lib/apt/lists/*
