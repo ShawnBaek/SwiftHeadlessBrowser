@@ -1,0 +1,3 @@
+module CWPEWebKit [system] {
+    link "WPEWebKit-2.0"
+}

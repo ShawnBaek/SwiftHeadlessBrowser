@@ -2,60 +2,64 @@ name: CI
 
 on:
   push:
-    branches: [master, main, feature/*]
+    branches: [main]
   pull_request:
-    branches: [master, main]
 
 jobs:
-  build-macos:
-    name: macOS (Swift ${{ matrix.swift }})
-    runs-on: macos-latest
+  macos:
+    name: macOS and iOS
+    runs-on: xcode-27  # the first image with Swift 6.4
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test on macOS
+        run: swift test
+      - name: Build for iOS
+        run: xcodebuild build -scheme SwiftHeadlessBrowser -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+
+  examples:
+    name: ${{ matrix.example }}
+    runs-on: xcode-27
+    timeout-minutes: 30
     strategy:
       matrix:
-        swift: ["6.2"]
+        example: [VaporServer, HummingbirdServer]
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: swift build -v
-      - name: Run tests
-        run: swift test 2>&1 | tee test-output.txt
-      - name: Test summary
-        if: always()
-        run: |
-          echo "## macOS Test Results" >> $GITHUB_STEP_SUMMARY
-          grep "Test run with" test-output.txt | tail -1 >> $GITHUB_STEP_SUMMARY || true
-          echo "" >> $GITHUB_STEP_SUMMARY
-          grep -E 'ANTHROPIC:|UBER:' test-output.txt >> $GITHUB_STEP_SUMMARY || true
+        run: swift build --package-path Examples/${{ matrix.example }}
 
-  build-linux:
-    name: Linux (Swift latest)
+  linux:
+    name: Linux
     runs-on: ubuntu-latest
-    container:
-      image: swift:latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build
-        run: swift build -v
-      - name: Run tests
-        run: swift test 2>&1 | tee test-output.txt
-      - name: Test summary
-        if: always()
-        run: |
-          echo "## Linux Test Results" >> $GITHUB_STEP_SUMMARY
-          grep "Test run with" test-output.txt | tail -1 >> $GITHUB_STEP_SUMMARY || true
-          echo "" >> $GITHUB_STEP_SUMMARY
-          grep -E 'ANTHROPIC:|UBER:' test-output.txt >> $GITHUB_STEP_SUMMARY || true
+      - name: Build the test image
+        run: docker build --tag tests --file Tests/Linux/Containerfile Tests/Linux
+      - name: Test with Docker's own settings, which block WebKit's sandbox
+        run: >
+          docker run --rm --init --volume "$PWD:/package:ro" --volume build:/build --workdir /package
+          tests swift test --scratch-path /build --force-resolved-versions
+      - name: Test with WebKit's sandbox
+        run: >
+          docker run --rm --init --cap-add SYS_ADMIN --cap-add NET_ADMIN
+          --security-opt seccomp=unconfined --security-opt apparmor=unconfined
+          --volume "$PWD:/package:ro" --volume build:/build --workdir /package
+          tests swift test --scratch-path /build --force-resolved-versions
 
-  ci-success:
-    name: CI Success
-    needs: [build-macos, build-linux]
+  deploy:
+    name: Deploy ${{ matrix.example }}
     runs-on: ubuntu-latest
-    if: always()
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        example: [VaporServer, HummingbirdServer]
     steps:
-      - name: Check all jobs passed
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build --file Examples/Dockerfile --build-arg EXAMPLE=${{ matrix.example }} --tag example .
+      - name: Run it and read a page
         run: |
-          if [[ "${{ needs.build-macos.result }}" != "success" ]] || \
-             [[ "${{ needs.build-linux.result }}" != "success" ]]; then
-            exit 1
-          fi
-          echo "All CI jobs passed!"
+          docker run --detach --name example --init --publish 8080:8080 example
+          curl --fail --retry 10 --retry-all-errors --retry-delay 2 localhost:8080/quotes || { docker logs example; exit 1; }
